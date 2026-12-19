@@ -61,4 +61,4 @@ To tune the original tester instead, restore the original shader and adjust `SCE
 
 ## Related content
 
-[Camera and sky uniforms](buffers.md#camera-and-sky-uniforms) · [Troubleshooting](buffers.md#troubleshooting)
+[Camera and sky uniforms](buffers.md#camera-and-sky-uniforms)

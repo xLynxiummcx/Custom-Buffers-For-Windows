@@ -48,7 +48,7 @@ Setting alpha to 1 isolates the sample from the usual transparent blend. This di
 3. After the check succeeds, run `.\Build-and-Install-Shaders.cmd` without arguments to install the rebuilt RenderChunk and Sky materials. This replaces the installed copies. Keep backups of both.
 4. Launch Minecraft in DX11 Fancy. Look through water at a block edge. The submerged part should have a cyan tint and line up with the edge above water. Move the camera to check alignment.
 
-If the surface is a flat color, see [Troubleshooting](buffers.md#troubleshooting). Remove the diagnostic block, restore your orientation setting, and rebuild before adding another effect.
+Remove the diagnostic block, restore your orientation setting, and rebuild before adding another effect.
 
 ## Next step
 

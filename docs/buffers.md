@@ -60,18 +60,6 @@ Use the [DX12 preview package](../README.md#direct3d-12-preview). It supplies th
 - The preview tester uses DXBC in the Direct3D_SM60 and Direct3D_SM65 entries. The DX11 tutorial build targets Direct3D_SM50.
 - DX12 terrain shadows require a separate Dynamic Shadows installation.
 
-## Troubleshooting
-
-Check the newest entries in `%TEMP%\CustomBuffers11.log` after entering a world.
-
-| Symptom | What to check |
-| --- | --- |
-| Flat white or unchanged surface | Temporarily output a solid color to verify the edited variant runs. Then restore the texture read. Check the material name, slot, and installed binary. On DX11, inspect the candidate counts in `Buffer discovery complete`. |
-| Color moves opposite to terrain | Set `FlipY=0`, restart, and test with unmodified pixel coordinates. Apply Y correction only once. |
-| Foam fills the surface | Compare raw depth and fragment Z at the same pixel. Linearize both with the same projection and reject negative gaps. |
-| Sky reflection is black | Test outdoors with the bundled Sky material and mip level 0. Check for `Sky bindings unavailable` on DX11. On DX12 verify the capture order. |
-| DX12 initializes but the effect is missing | Look for `D3D12 named texture snapshot bound` after entering a world. Initialization alone doesn't confirm a binding. |
-
 ## Related content
 
 [Display scene color](first-shader.md) · [Add shoreline foam and sky reflections](water.md) · [Installation and rollback](../README.md#install-the-tester)

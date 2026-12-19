@@ -42,7 +42,6 @@ Use the tester to try a shader. The source archives include the native renderer 
 - [Screen orientation](buffers.md#screen-orientation)
 - [Camera distances and sky capture](buffers.md#camera-and-sky-uniforms)
 - [Direct3D 12 preview](buffers.md#direct3d-12-preview)
-- [Troubleshoot a shader](buffers.md#troubleshooting)
 
 > [!NOTE]
 > This unofficial project targets **Bedrock 1.26.71.1 on Windows x64**. The examples use bgfx shader syntax and Lazurite material records. You need the native DLL and a compatible loader.
