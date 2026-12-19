@@ -1,0 +1,15 @@
+/build/
+.vs/
+*.mcpack
+*.material.bin
+*.dll
+*.obj
+*.exe
+*.log
+
+/assets/
+/Custom-Buffers-*-Setup.sha256
+*.pdb
+*.exp
+*.lib
+*.previous
