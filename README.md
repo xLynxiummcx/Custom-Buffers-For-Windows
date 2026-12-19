@@ -1,8 +1,8 @@
-# Custom Buffers v6
+# Custom Buffers
 
 [Shader developer documentation](docs/README.md) · [First shader](docs/first-shader.md) · [Buffer reference](docs/buffers.md)
 
-Custom Buffers v6 is an unofficial Windows x64 port of [Custom Buffers](https://github.com/fairytail-s/custombuffer) for Minecraft Bedrock **1.26.71.1**. It supports Direct3D 11 Fancy and Direct3D 12 (preview).
+Custom Buffers is an unofficial Windows x64 port of [Custom Buffers](https://github.com/fairytail-s/custombuffer) for Minecraft Bedrock **1.26.71.1**. It supports Direct3D 11 Fancy and Direct3D 12 (preview).
 
 [Choose a tester or native source archive](docs/README.md#choose-a-download). Both testers use the same DLL filename, `CustomBuffers11.dll`.
 
