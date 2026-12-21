@@ -12,7 +12,7 @@ To isolate the examples, remove the two existing effect blocks inside `main()` b
 
 ## Reflect the sky
 
-The cubemap takes a world-space direction. In this shader, `v_worldPos` points from the camera toward the fragment. Reflect that direction about the surface normal. A low viewing angle gives a stronger reflection.
+Start with a [Sky material that fills all six faces](skycube.md). The cubemap takes a world-space direction. In this shader, `v_worldPos` points from the camera toward the fragment. Reflect that direction about the surface normal. A low viewing angle gives a stronger reflection.
 
 ```glsl
 #ifdef TRANSPARENT

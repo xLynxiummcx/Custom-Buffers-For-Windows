@@ -9,7 +9,7 @@ static void* prepareShared(D*,ID3D11DeviceContext1* context,const BufferShaders&
 static int route(P* pixel){
  auto a=info(pixel);
  if(waterShader(a))return 1;
- return cloudShader(a)||a.history==8||a.history==11||a.history==12||a.history==14?2:0;
+ return a.history==14?2:0;
 }
 
 static void submit(void* state,P* pixel,V* vs,B* frame,BufferAPI::Draw call,void* opaque){
@@ -23,15 +23,7 @@ static void submit(void* state,P* pixel,V* vs,B* frame,BufferAPI::Draw call,void
   e.run(a,draw,planes);
   return;
  }
- if(cloudShader(a)){
-  if(vertex.history==11)a.history=11;
-  else if(vertex.history==3)a.mask=vertex.mask;
-  else return draw();
- }else if((a.history==12||a.history==8)&&vertex.history!=9)return draw();
- if(a.history==8){
-  draw();
-  if(!e.atmosphereVisible)e.replaySky(draw);
- }else if(a.history==11||a.history==12||a.history==14||cloudShader(a))e.run(a,draw);
+ if(a.history==14)e.run(a,draw);
  else draw();
 }
 

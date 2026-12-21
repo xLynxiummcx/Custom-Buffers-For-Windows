@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include <d3d11_3.h>
+#include <DirectXPackedVector.h>
 #include <d3d12.h>
 #include <dxgi1_2.h>
 #include <d3dcompiler.h>
@@ -38,7 +39,10 @@ static void logmsg(const char *s){
  wcscat_s(path,L"CustomBuffers11.log");
  FILE*f=nullptr;if(!_wfopen_s(&f,path,L"a")){fprintf(f,"%lu %s\n",GetCurrentProcessId(),s);fclose(f);}
 }
-struct Info{int mask=0,opaque=-1,glass=-1,history=0,skyOffset=-1;int slots[4]={-1,-1,-1,-1};int nearFar=-1;int planes[2]={-1,-1};int skyControl[1]={-1};int timeOffset=-1;};
+struct Info{int mask=0,opaque=-1,glass=-1,history=0,skyOffset=-1;int slots[4]={-1,-1,-1,-1};int nearFar=-1;int planes[2]={-1,-1};int skyControl[1]={-1};int timeOffset=-1;
+ bool skyOnly=false;
+ UINT revision=0;std::array<BYTE,16> discoveryKey{};
+};
 struct Record{unsigned char id[16];Info info;};
 #include "bindings.inc"
 static const Record shaders[]={
@@ -69,6 +73,7 @@ static bool standaloneRequested(){
  return !GetModuleHandleW(L"DynamicShadows.dll") && claim(Mode::standalone);
 }
 static void bindContext(ID3D11DeviceChild*);
+static bool gameHost=false;
 #include "screen_discovery.inc"
 static bool nativeTerrain=false,terrainDepth=false;
 static bool cloudShader(Info a){return a.history==2;}
@@ -78,7 +83,6 @@ static UINT flipMode=1;
 static bool flipScreen(const Info& a){
  return a.slots[0]>=0&&(flipMode==2||(flipMode==1&&a.slots[1]<0&&a.slots[2]<0&&!hasPlanes(a)));
 }
-static bool gameHost=false;
 namespace cb12 { static void start(); }
 static void selectMode(){
 #ifndef TEST
@@ -117,7 +121,10 @@ static void identify(const void*code,SIZE_T bytes,ID3D11DeviceChild*shader){
  discoverShader(code,bytes,shader);
 #endif
 }
-Info info(ID3D11DeviceChild*x){Info a;UINT n=sizeof a;if(x)x->GetPrivateData(tag,&n,&a);return a;}
+Info info(ID3D11DeviceChild*x){Info a;UINT n=sizeof a;if(x)x->GetPrivateData(tag,&n,&a);
+ if(a.revision&&a.revision!=screenRevision.load())return resolveScreen(x,a.discoveryKey);
+ return a;
+}
 struct Tex{
  Ref<T> tex;Ref<S> srv;Ref<R> rt;Ref<Z> ds;
  UINT w=0,h=0,samples=0,quality=0;DXGI_FORMAT format{};
@@ -423,9 +430,15 @@ struct Engine{
   else c->PSSetConstantBuffers(1,1,temp.GetAddressOf());
   return true;
  }
+ UINT skyRevision=screenRevision.load();
  void present(){
   endSky();
   finishAtmosphere();
+  UINT revision=screenRevision.load();
+  if(skyRevision!=revision){
+   skyRevision=revision;
+   resetSky();
+  }
   if(nativeReady){
    finishTerrain();
    if(active&&(frames<3||frames%30==29||resolvedGroups>1))
@@ -455,17 +468,13 @@ struct Engine{
  template<typename F>void run(Info ps,F draw,B* sharedPlanes=nullptr){
   if(nativeTerrain && ps.history>=4){
    if(ps.history==14){drawAtmosphere(ps,draw);return;}
-   if(ps.history==12&&atmosphereVisible)return;
-   if(ps.history==11||ps.history==12){draw();replaySky(draw);return;}
+   if(ps.history==11||ps.history==12){draw();return;}
    nativeDraw(ps.history,draw,ps.mask!=0,ps.opaque==-2);
-   if(ps.history==8&&!atmosphereVisible)replaySky(draw);
    return;
   }
   if(nativeTerrain || (terrainDepth && (waterShader(ps)||cloudShader(ps)))){
    if(cloudShader(ps)){
-    if(atmosphereVisible&&ps.mask)return; // Keep the custom sky clear.
     draw();
-    if(nativeTerrain&&ps.mask)replaySky(draw);
     return;
    }
    // Keep the engine's render targets and all unrelated slots intact.
@@ -504,7 +513,6 @@ struct Engine{
     }
    }else if(colorNeeded||depthNeeded){++f.reuse;++reused;}
    f.width=captureWidth[!colorNeeded];f.height=captureHeight[!colorNeeded];
-   if(ps.slots[2]>=0&&!cubeUpdates&&buildingCube)c->GenerateMips(cubeWrite.srv.Get());
    S* colorView=snapshot;
    if(snapshot&&flipScreen(ps)){
     auto& src=snapshot==croppedColor.srv.Get()?croppedColor:screen;
@@ -514,7 +522,7 @@ struct Engine{
     static std::once_flag firstFlip;
     std::call_once(firstFlip,[&]{logmsg(flipReady?"ScreenBuffer vertical flip active":"ScreenBuffer flip unavailable, using native color");});
    }
-   S* views[]={colorView,depthValid?snapshotZ:nullptr,(!cubeUpdates&&buildingCube?cubeWrite:cubeRead).srv.Get()};
+   S* views[]={colorView,depthValid?snapshotZ:nullptr,ps.slots[2]>=0?currentSky():nullptr};
    if(ps.slots[2]>=0&&!views[2]){
     static std::once_flag warn;
     std::call_once(warn,[]{logmsg("SkyCube waiting for a compatible sky draw");});

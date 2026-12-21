@@ -1,6 +1,6 @@
 # Custom Buffers
 
-[Shader developer documentation](docs/README.md) · [First shader](docs/first-shader.md) · [Buffer reference](docs/buffers.md)
+[Shader developer documentation](docs/README.md) · [First shader](docs/first-shader.md) · [Buffer reference](docs/buffers.md) · [SkyCube guide](docs/skycube.md)
 
 Custom Buffers is an unofficial Windows x64 port of [Custom Buffers](https://github.com/fairytail-s/custombuffer) for Minecraft Bedrock **1.26.71.1**. It supports Direct3D 11 Fancy and Direct3D 12 (preview).
 
@@ -8,9 +8,13 @@ Custom Buffers is an unofficial Windows x64 port of [Custom Buffers](https://git
 
 The DLL supplies screen color, scene depth and a sky cubemap to compatible shaders. It identifies texture slots from shader reflection or installed material records. Shaders with stripped names may need the corresponding loose material files.
 
+## What's new in v6.0.1
+
+[Download the release](https://github.com/xLynxiummcx/Custom-Buffers-For-Windows/releases/tag/v6.0.1). Direct3D 11 now passes a separate set of constants to each sky face. This addresses visible seams when the water shader samples the sky. Custom Buffers also [rescans shader packs](docs/buffers.md#switch-shader-packs) after Minecraft applies a change.
+
 ## Install Custom Buffers
 
-1. Close Minecraft for Windows. Open **Releases** in this repository and download `Custom-Buffers-v1-Setup.exe`. Setup v1 installs Custom Buffers v6.
+1. Close Minecraft for Windows. Open **Releases** in this repository and download `Custom-Buffers-v6-Setup.exe`. Setup v1 installs Custom Buffers v6.
 2. Confirm the game folder. If needed, select **Browse** and choose `Minecraft.Windows.exe`.
 3. Choose **Direct3D 11** for Fancy graphics or **Direct3D 12** for the preview. Select **Install Custom Buffers**.
 4. Setup reuses the matching loader. If it asks to install or replace the unsigned `WINHTTP.dll`, continue only if you trust the loader and all DLLs in `mods`. Launch Minecraft after installation.
@@ -49,7 +53,7 @@ After launch, check the newest process entries in `%TEMP%\CustomBuffers11.log` f
 
 ## Install the tester
 
-1. Download the DX12 preview ZIP or the original `Custom-Buffers-v6.zip` for DX11. You need a Windows setup that loads native DLLs from the game's `mods` directory. No loader is bundled.
+1. Download the DX12 preview ZIP or `Custom-Buffers-v6.zip` for DX11. You need a Windows setup that loads native DLLs from the game's `mods` directory. No loader is bundled.
 2. Close Minecraft. In the Content directory containing `Minecraft.Windows.exe`, back up `mods/CustomBuffers11.dll` and both `Sky.material.bin` and `RenderChunk.material.bin` under `data/renderer/materials`.
 3. Merge the ZIP's `mods` and `data` folders into Content. To keep another shader pack's materials, copy only the DLL.
 4. Start the game with the graphics backend you want to test. Check water reflections, sky and terrain. The diagnostic log is in `%TEMP%\CustomBuffers11.log`.
@@ -119,7 +123,7 @@ From the repository root, run the following in PowerShell.
 .\Installer\Build.ps1 -Loader "C:\path\to\WINHTTP.dll" -Test
 ```
 
-The build writes the installer and its checksum to the repository root. The tests use temporary game folders.
+The build writes `Custom-Buffers-v1-Setup.exe` and its checksum to the repository root. The published installer uses the Custom Buffers release name `Custom-Buffers-v6-Setup.exe`. The tests use temporary game folders.
 
 ## License
 

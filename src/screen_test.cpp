@@ -71,7 +71,94 @@ int wmain(int argc,wchar_t** argv){
  if(scanningScreens){scanScreenMaterials();finishScreenScan();}
  Tex depth;REQUIRE(depth.make(d.Get(),64,64,DXGI_FORMAT_R32_TYPELESS,DXGI_FORMAT_R32_FLOAT,DXGI_FORMAT_D32_FLOAT));
  c->OMSetRenderTargets(1,target.rt.GetAddressOf(),depth.ds.Get());
- REQUIRE(e.cubeRead.make(d.Get(),32));
+ // Exercise the psmod face protocol, including the camera draw on skipped frames.
+ {
+  const char* source="float4 main(uint id:SV_VertexID):SV_Position{return float4(id,0,0,1);}";
+  Ref<ID3DBlob> code;
+  REQUIRE(SUCCEEDED(D3DCompile(source,strlen(source),nullptr,nullptr,nullptr,"main","vs_5_0",0,0,&code,nullptr)));
+  Ref<V> vs;
+  REQUIRE(SUCCEEDED(d->CreateVertexShader(code->GetBufferPointer(),code->GetBufferSize(),nullptr,&vs)));
+  Info vertex{},pixel{};vertex.history=15;pixel.history=14;
+  vertex.skyControl[0]=pixel.skyControl[0]=0;
+  REQUIRE(SUCCEEDED(vs->SetPrivateData(tag,sizeof vertex,&vertex)));
+  c->VSSetShader(vs.Get(),nullptr,0);
+  D3D11_VIEWPORT view{2,3,50,50,0,1};c->RSSetViewports(1,&view);
+  D3D11_BUFFER_DESC desc{16,D3D11_USAGE_DEFAULT,D3D11_BIND_CONSTANT_BUFFER};
+  float original[]={4,32,3,2};D3D11_SUBRESOURCE_DATA init{original};
+  Ref<B> cb,staging;
+  REQUIRE(SUCCEEDED(d->CreateBuffer(&desc,&init,&cb)));
+  desc.Usage=D3D11_USAGE_STAGING;desc.BindFlags=0;desc.CPUAccessFlags=D3D11_CPU_ACCESS_READ;
+  REQUIRE(SUCCEEDED(d->CreateBuffer(&desc,nullptr,&staging)));
+  c->VSSetConstantBuffers(0,1,cb.GetAddressOf());c->PSSetConstantBuffers(1,1,cb.GetAddressOf());
+  bool valid=true;
+  Ref<S> activeCube;
+  for(int frame=0;frame<=27;frame++){
+   if(frame==19){
+    ++screenRevision;
+    e.present();
+    REQUIRE(!e.currentSky()&&!e.skyDirty);
+   }
+   pixel.skyOnly=frame>=8;
+   bool refresh=frame<19?frame%8==0:(frame-19)%8==0;
+   for(int layer=0;layer<2;layer++){
+    int drawsThisLayer=0;
+    e.run(pixel,[&]{
+     int face=refresh && drawsThisLayer<6?drawsThisLayer:-1;
+     ++drawsThisLayer;
+     Ref<B> v,p;c->VSGetConstantBuffers(0,1,&v);c->PSGetConstantBuffers(1,1,&p);
+     for(auto b:{v.Get(),p.Get()}){
+      if(!b){valid=false;continue;}
+      c->CopyResource(staging.Get(),b);
+      D3D11_MAPPED_SUBRESOURCE mapped{};
+      if(FAILED(c->Map(staging.Get(),0,D3D11_MAP_READ,0,&mapped))){valid=false;continue;}
+      auto a=static_cast<float*>(mapped.pData);
+      valid&=a[0]==float(face)&&a[1]==64&&a[2]==0&&a[3]==0;
+      c->Unmap(staging.Get(),0);
+     }
+     Ref<R> rt;c->OMGetRenderTargets(1,&rt,nullptr);
+     valid&=rt.Get()==(face<0?target.rt.Get():e.cubeRead.face[face].Get());
+    });
+    REQUIRE(valid&&drawsThisLayer==(refresh?7:1));
+    Ref<B> restoredV,restoredP;
+    c->VSGetConstantBuffers(0,1,&restoredV);c->PSGetConstantBuffers(1,1,&restoredP);
+    REQUIRE(restoredV==cb&&restoredP==cb);
+   }
+   REQUIRE(e.skyDirty==refresh);
+   Info water;water.slots[2]=9;
+   e.run(water,[&]{
+    Ref<S> cube;c->PSGetShaderResources(9,1,&cube);
+    valid&=cube && cube.Get()==e.cubeRead.srv.Get();
+   });
+   REQUIRE(valid&&e.skyDirty==refresh);
+   if(frame==0||frame==19){
+    REQUIRE(e.currentSky()!=activeCube.Get());
+    activeCube=e.currentSky();
+   }
+   REQUIRE(e.currentSky()==activeCube.Get());
+   e.endSky();e.finishAtmosphere();
+   if(frame==8||frame==27){
+    REQUIRE(e.skyCheck);
+    c->Flush();
+    for(int attempt=0;attempt<2000&&!e.skyChecked;attempt++){
+     e.pollSkyCheck();
+     if(!e.skyChecked)Sleep(1);
+    }
+    REQUIRE(e.skyChecked);
+   }
+   REQUIRE(!e.skyDirty&&e.cubeRead.mips==7&&e.cubeRead.side==64);
+   REQUIRE(e.cubeUpdates==UINT(1+(frame<19?frame:frame-19)/8));
+  }
+  c->VSSetShader(nullptr,nullptr,0);
+  puts("PASS PSMod SkyCube 64px, 6 faces per layer every 8 frames, camera -1, single cube, frame-end mips, pack reset");
+  e.resetSky();
+  e.skyFailed=true;
+  for(int i=0;i<299;i++)e.endSky();
+  REQUIRE(!e.beginSkyUpdate()&&!e.currentSky());
+  e.endSky();
+  REQUIRE(e.beginSkyUpdate()&&e.skyRetries==1);
+  e.resetSky();
+ }
+ REQUIRE(e.cubeRead.make(d.Get(),64));
  e.cubeUpdates=1;
  const int slots[]={11,7,13};
  const char* names[]={"ScreenBuffer","s_SceneDepthBuffer","s_SkyCubeTexture"};
@@ -97,6 +184,30 @@ int wmain(int argc,wchar_t** argv){
   bytes.insert(bytes.end(),(BYTE*)&len,(BYTE*)&len+4);bytes.insert(bytes.end(),code,code+len);
   auto path=fs::path(L"test-auto.material.bin");
   {std::ofstream out(path,std::ios::binary);out.write((char*)bytes.data(),bytes.size());}
+  if(mask==4){
+   auto root=fs::temp_directory_path()/("cb-switch-"+std::to_string(GetCurrentProcessId()));
+   auto dir=root/"resource_packs/pack/subpacks/core/renderer/materials";
+   REQUIRE(fs::create_directories(dir));
+   REQUIRE(refreshMaterials(materialFiles(root),true));
+   Ref<P> cached;
+   REQUIRE(SUCCEEDED(d->CreatePixelShader(stripped->GetBufferPointer(),stripped->GetBufferSize(),nullptr,&cached)));
+   identify(stripped->GetBufferPointer(),stripped->GetBufferSize(),cached.Get());
+   REQUIRE(route(cached.Get())==0);
+   auto file=dir/path;
+   fs::copy_file(path,file);
+   REQUIRE(refreshMaterials(materialFiles(root)));
+   REQUIRE(route(cached.Get())==1&&info(cached.Get()).slots[2]==slots[2]);
+   REQUIRE(!refreshMaterials(materialFiles(root)));
+   fs::create_directory(root/"minecraftpe");
+   std::ofstream(root/"minecraftpe/global_resource_packs.json")<<"[]";
+   REQUIRE(refreshMaterials(materialFiles(root)));
+   REQUIRE(route(cached.Get())==1);
+   fs::remove(file);
+   REQUIRE(refreshMaterials(materialFiles(root)));
+   REQUIRE(route(cached.Get())==0&&info(cached.Get()).slots[2]<0);
+   fs::remove_all(root);
+   puts("PASS pack import, stack change and removal on the same SkyCube shader");
+  }
   std::vector<BYTE> scratch;indexScreenFile(path,screenIndex,scratch);
   for(auto blob:{b.Get(),stripped.Get()}){
    Ref<P> p;REQUIRE(SUCCEEDED(d->CreatePixelShader(blob->GetBufferPointer(),blob->GetBufferSize(),nullptr,&p)));

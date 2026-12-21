@@ -2,9 +2,15 @@
 
 # Scene buffers and uniforms
 
+## Switch shader packs
+
+Apply the new resource pack in Minecraft. Custom Buffers checks global and world pack selections and loose materials, including subpacks, in the background. Allow a few seconds after files finish changing. You can switch packs without restarting Minecraft.
+
+Minecraft still needs to load the new shaders. The rescan updates buffer bindings for shaders the game uses. It also clears the previous Direct3D 11 sky capture so the new pack can populate SkyCube. The first tagged sky draw captures six faces. The next capture is due eight frames later. All tagged layers participate on capture frames, and mipmaps update at frame end.
+
 ## Texture bindings
 
-Choose the textures your fragment shader reads. Custom Buffers identifies bindings through shader reflection or matching material records. If compilation strips the names, install the corresponding loose `.material.bin` files in `Content/data/renderer/materials`.
+Choose the textures your fragment shader reads. Custom Buffers identifies bindings through shader reflection or matching material records. If compilation strips the names, include matching `.material.bin` files in your pack's `renderer/materials` folder or in `Content/data/renderer/materials`.
 
 | Material record | Shader name | Type | Tester slot | Sampling |
 | --- | --- | --- | --- | --- |
@@ -46,10 +52,10 @@ Depth and sky keep their original orientation. With automatic flipping, adding a
 | Uniform | Use in the tester |
 | --- | --- |
 | `NearFar.xy` | Camera near and far distances in blocks on DX11. The water shader uses these as a fallback when projection reconstruction fails. |
-| `SkyCubeResolution.x` | Requested cube face size in the DX11 Sky material. The tester defaults to 128. |
-| `CB_SkyFace` | Sky shader capture state. X selects the face and Y gives the face size. |
+| `SkyCubeResolution.x` | Legacy material setting. DX11 captures fixed 64 × 64 faces and passes 64 in `CB_SkyFace.y`. |
+| `CB_SkyFace` | Sky shader capture state. On DX11, X selects face 0 through 5 during capture and equals -1 for the camera. Y gives the face size. Z and W are zero. |
 
-When authoring a Sky material, keep the cube path in both vertex and fragment stages. The tester checks `CB_SkyFace.x >= 0.0 && CB_SkyFace.y > 0.5` to distinguish cube capture from the ordinary camera view. Face indices 0 through 5 correspond to +X, −X, +Y, −Y, +Z, −Z. Evaluate the same sky color function for the camera ray and each cube ray to keep the horizon consistent.
+See [Capture a custom sky with SkyCube](skycube.md) for the face directions and a camera ray that ignores translation. When authoring a Sky material, keep the cube path in both vertex and fragment stages. The tester checks `CB_SkyFace.x >= 0.0 && CB_SkyFace.y > 0.5` to distinguish cube capture from the ordinary camera view. Face indices 0 through 5 correspond to +X, −X, +Y, −Y, +Z, −Z. Evaluate the same sky color function for the camera ray and each cube ray to keep the horizon consistent.
 
 ## Direct3D 12 preview
 

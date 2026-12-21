@@ -27,6 +27,8 @@ Use the tester to try a shader. The source archives include the native renderer 
 ### Tutorials
 
 - [Display scene color on transparent terrain](first-shader.md)
+- [Capture a custom sky with SkyCube](skycube.md)
+- [Switch shader packs](buffers.md#switch-shader-packs)
 - [Add shoreline foam and sky reflections](water.md)
 
 ### Setup

@@ -25,6 +25,7 @@ static bool parseBinding(const BYTE* data,size_t size,Record& result,const BYTE*
  if(!count||count>512)return false;
  size_t pos=10;
  Info a{};
+ bool otherConstants=false;
  int owners[16]{}; // 0 unoccupied, -1 unrelated, otherwise logical index + 1
  for(UINT n=0;n<count;n++){
   if(pos>=size)return false;
@@ -40,6 +41,7 @@ static bool parseBinding(const BYTE* data,size_t size,Record& result,const BYTE*
    offset=slot;
   }
   if(pixel&&name=="GameTimeOfDay"&&(u[0]&15)==2&&length==1&&slot%16==0)a.timeOffset=slot;
+  if(!(u[0]&32)&&name!="CB_SkyFace")otherConstants=true;
   if(name=="CB_SkyFace"){
    if((u[0]&15)!=2||length!=1||slot%16||slot>65520)return false;
    a.skyControl[0]=slot;
@@ -64,7 +66,7 @@ static bool parseBinding(const BYTE* data,size_t size,Record& result,const BYTE*
   found=slot;
  }
  if(pixel){
-  if(a.skyControl[0]>=0)a.history=14;
+  if(a.skyControl[0]>=0){a.history=14;a.skyOnly=!otherConstants&&a.skyControl[0]==0;}
   if(a.history!=14&&!namedPixel(a)&&!hasPlanes(a))return false;
   a.mask=(a.slots[0]>=0?1:0)|(a.slots[1]>=0?2:0);
  }else{

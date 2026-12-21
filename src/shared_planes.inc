@@ -30,7 +30,7 @@ static bool compileBuffers(BufferShaders& code){
   )";
   D3DCompile(compute,sizeof(compute)-1,nullptr,nullptr,nullptr,"main","cs_5_0",0,0,&planeCode,nullptr);
  });
- return planeCode && compileSky(code.sky) && compile("vs",code.vs) &&
+ return planeCode && compile("vs",code.vs) &&
         compile("dep",code.depth) && compile("flip",code.flip);
 }
 inline static Ref<ID3DBlob> planeCode;
@@ -43,7 +43,6 @@ bool prepareShared(const BufferShaders& code){
   return SUCCEEDED(d->CreatePixelShader(b->GetBufferPointer(),b->GetBufferSize(),nullptr,&out));
  };
  if(FAILED(d->CreateVertexShader(code.vs->GetBufferPointer(),code.vs->GetBufferSize(),nullptr,&tri))||
-    FAILED(d->CreateGeometryShader(code.sky->GetBufferPointer(),code.sky->GetBufferSize(),nullptr,&skyGS))||
     !makePixel(code.flip,flipPS)||!makePixel(code.depth,resolve))return false;
  if(!partial||!clean)return true;
  D3D11_BUFFER_DESC bd{32,D3D11_USAGE_DEFAULT,D3D11_BIND_CONSTANT_BUFFER};
