@@ -1,8 +1,5 @@
-// The v2 frame stores near and far in separate vec4s (slots 7 and 8).
-// Custom Buffers v6 expects NearFar.xy plus optional separate plane uniforms.
-// Convert on the GPU without mapping game resources or stalling for readback.
-static bool compileBuffers(BufferShaders& code){
-  const char* src=R"(
+// Both standalone and shared rendering use this same capture program.
+inline static constexpr char captureShader[]=R"(
    float4 vs(uint id:SV_VertexID):SV_Position{return float4(id==2?3:-1,id==1?3:-1,0,1);}
    Texture2D<float4> colorTex:register(t0);
    float4 flip(float4 p:SV_Position):SV_Target{
@@ -10,10 +7,23 @@ static bool compileBuffers(BufferShaders& code){
     return colorTex.Load(int3(int(p.x),int(h)-1-int(p.y),0));
    }
    Texture2DMS<float> ms:register(t1);
-   float dep(float4 p:SV_Position):SV_Target{return ms.Load(int2(p.xy),0);}
+   // Bedrock uses forward depth (clear = 1). Preserve the nearest
+   // covered surface even if sample zero contains the sky.
+   float dep(float4 p:SV_Position):SV_Target{
+    uint w,h,samples;
+    ms.GetDimensions(w,h,samples);
+    float nearest = ms.Load(int2(p.xy),0);
+    [loop] for(uint i=1;i<samples;++i)
+     nearest = min(nearest,ms.Load(int2(p.xy),i));
+    return nearest;
+   }
   )";
 
-
+// The v2 frame stores near and far in separate vec4s (slots 7 and 8).
+// Custom Buffers v6 expects NearFar.xy plus optional separate plane uniforms.
+// Convert on the GPU without mapping game resources or stalling for readback.
+static bool compileBuffers(BufferShaders& code){
+ const char* src=captureShader;
  auto compile=[&](const char* name,Ref<ID3DBlob>& out){
   return SUCCEEDED(D3DCompile(src,strlen(src),nullptr,nullptr,nullptr,name,
       *name=='v'?"vs_5_0":"ps_5_0",0,0,&out,nullptr));

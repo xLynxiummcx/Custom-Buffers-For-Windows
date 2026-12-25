@@ -84,7 +84,7 @@ int wmain(int argc,wchar_t** argv){
   c->VSSetShader(vs.Get(),nullptr,0);
   D3D11_VIEWPORT view{2,3,50,50,0,1};c->RSSetViewports(1,&view);
   D3D11_BUFFER_DESC desc{16,D3D11_USAGE_DEFAULT,D3D11_BIND_CONSTANT_BUFFER};
-  float original[]={4,32,3,2};D3D11_SUBRESOURCE_DATA init{original};
+  float original[]={0,0,3,2};D3D11_SUBRESOURCE_DATA init{original};
   Ref<B> cb,staging;
   REQUIRE(SUCCEEDED(d->CreateBuffer(&desc,&init,&cb)));
   desc.Usage=D3D11_USAGE_STAGING;desc.BindFlags=0;desc.CPUAccessFlags=D3D11_CPU_ACCESS_READ;
@@ -103,9 +103,18 @@ int wmain(int argc,wchar_t** argv){
    for(int layer=0;layer<2;layer++){
     int drawsThisLayer=0;
     e.run(pixel,[&]{
-     int face=refresh && drawsThisLayer<6?drawsThisLayer:-1;
+     int face=drawsThisLayer-1;
      ++drawsThisLayer;
      Ref<B> v,p;c->VSGetConstantBuffers(0,1,&v);c->PSGetConstantBuffers(1,1,&p);
+     if(face<0){
+      Ref<R> rt;c->OMGetRenderTargets(1,&rt,nullptr);
+      D3D11_VIEWPORT current{};UINT n=1;c->RSGetViewports(&n,&current);
+      valid&=v==cb&&p==cb&&rt==target.rt&&n==1&&memcmp(&current,&view,sizeof view)==0;
+      return;
+     }
+     valid&=v==e.skyConstants[0][face];
+     if(!pixel.skyOnly)valid&=p==e.skyConstants[1][face];
+     if(face>=0)valid&=e.cubeRead.tex!=e.cubeCapture.tex;
      for(auto b:{v.Get(),p.Get()}){
       if(!b){valid=false;continue;}
       c->CopyResource(staging.Get(),b);
@@ -116,7 +125,7 @@ int wmain(int argc,wchar_t** argv){
       c->Unmap(staging.Get(),0);
      }
      Ref<R> rt;c->OMGetRenderTargets(1,&rt,nullptr);
-     valid&=rt.Get()==(face<0?target.rt.Get():e.cubeRead.face[face].Get());
+     valid&=rt.Get()==(face<0?target.rt.Get():e.cubeCapture.face[face].Get());
     });
     REQUIRE(valid&&drawsThisLayer==(refresh?7:1));
     Ref<B> restoredV,restoredP;
@@ -149,7 +158,7 @@ int wmain(int argc,wchar_t** argv){
    REQUIRE(e.cubeUpdates==UINT(1+(frame<19?frame:frame-19)/8));
   }
   c->VSSetShader(nullptr,nullptr,0);
-  puts("PASS PSMod SkyCube 64px, 6 faces per layer every 8 frames, camera -1, single cube, frame-end mips, pack reset");
+  puts("PASS PSMod SkyCube 64px, 6 faces per layer every 8 frames, native camera, isolated capture and camera buffers, pack reset");
   e.resetSky();
   e.skyFailed=true;
   for(int i=0;i<299;i++)e.endSky();
@@ -286,6 +295,38 @@ int wmain(int argc,wchar_t** argv){
    REQUIRE(correct);
   }
  }
+ // Write depth only to one MSAA sample at a time. Uncovered samples
+ // retain the background, just like a silhouette against the sky.
+ c->ClearState();
+ e.captureVP=full;
+ unsigned tested=0;
+ for(UINT samples:{2u,4u,8u}){
+  UINT quality=0;
+  if(FAILED(d->CheckMultisampleQualityLevels(DXGI_FORMAT_D32_FLOAT,samples,&quality))||!quality)continue;
+  D3D11_TEXTURE2D_DESC td{64,64,1,1,DXGI_FORMAT_R32_TYPELESS,{samples,0},D3D11_USAGE_DEFAULT,D3D11_BIND_DEPTH_STENCIL};
+  Ref<T> ms;REQUIRE(SUCCEEDED(d->CreateTexture2D(&td,nullptr,&ms)));
+  D3D11_DEPTH_STENCIL_VIEW_DESC dd{DXGI_FORMAT_D32_FLOAT,D3D11_DSV_DIMENSION_TEXTURE2DMS};
+  Ref<Z> ds;REQUIRE(SUCCEEDED(d->CreateDepthStencilView(ms.Get(),&dd,&ds)));
+  D3D11_VIEWPORT vp{0,0,64,64,.375f,1};
+  c->RSSetViewports(1,&vp);c->RSSetState(e.raster.Get());
+  c->VSSetShader(e.tri.Get(),nullptr,0);
+  c->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+  for(UINT sample=0;sample<samples;sample++){
+   printf("MSAA %ux covered sample %u\n",samples,sample);
+   c->ClearDepthStencilView(ds.Get(),D3D11_CLEAR_DEPTH,1.f,0);
+   c->OMSetRenderTargets(0,nullptr,ds.Get());
+   c->OMSetBlendState(nullptr,nullptr,1u<<sample);
+   c->Draw(3,0);
+   c->OMSetRenderTargets(0,nullptr,nullptr);
+   REQUIRE(e.capture(ds.Get(),dd.Format,true)!=nullptr);
+   REQUIRE(checkPixel(e.resolved,0x3ec00000));
+  }
+  c->ClearDepthStencilView(ds.Get(),D3D11_CLEAR_DEPTH,1.f,0);
+  REQUIRE(e.capture(ds.Get(),dd.Format,true)!=nullptr);
+  REQUIRE(checkPixel(e.resolved,0x3f800000));
+  ++tested;
+ }
+ REQUIRE(tested);
  puts("PASS FlipY=2 full and cropped vertical pixel readback, native depth and all modes");
  puts("PASS linear color, point depth, viewport origin/size, readback, reuse and full target restore");
 }

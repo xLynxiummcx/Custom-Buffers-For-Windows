@@ -278,17 +278,7 @@ struct Engine{
   UINT flags=(d->GetCreationFlags() & D3D11_CREATE_DEVICE_SINGLETHREADED)?D3D11_1_CREATE_DEVICE_CONTEXT_STATE_SINGLETHREADED:0;
   if(FAILED(dev->CreateDeviceContextState(flags,&level,1,D3D11_SDK_VERSION,__uuidof(D),nullptr,&clean)))logmsg("Context state unavailable, using direct contact pass");
   if(shared)return prepareShared(*shared);
-  const char* src=R"(
-   float4 vs(uint id:SV_VertexID):SV_Position{return float4(id==2?3:-1,id==1?3:-1,0,1);}
-   Texture2D<float4> colorTex:register(t0);
-   float4 flip(float4 p:SV_Position):SV_Target{
-    uint w,h;colorTex.GetDimensions(w,h);
-    return colorTex.Load(int3(int(p.x),int(h)-1-int(p.y),0));
-   }
-   Texture2DMS<float> ms:register(t1);
-   float dep(float4 p:SV_Position):SV_Target{return ms.Load(int2(p.xy),0);}
-  )";
-
+  const char* src=captureShader;
   for(auto name:{"vs","dep","flip"}){
    Ref<ID3DBlob> b;
    if(FAILED(D3DCompile(src,strlen(src),nullptr,nullptr,nullptr,name,*name=='v'?"vs_5_0":"ps_5_0",0,0,&b,nullptr)))continue;

@@ -8,9 +8,11 @@ Custom Buffers is an unofficial Windows x64 port of [Custom Buffers](https://git
 
 The DLL supplies screen color, scene depth and a sky cubemap to compatible shaders. It identifies texture slots from shader reflection or installed material records. Shaders with stripped names may need the corresponding loose material files.
 
-## What's new in v6.0.1
+## What's new in v6.0.2
 
-[Download the release](https://github.com/xLynxiummcx/Custom-Buffers-For-Windows/releases/tag/v6.0.1). Direct3D 11 now passes a separate set of constants to each sky face. This addresses visible seams when the water shader samples the sky. Custom Buffers also [rescans shader packs](docs/buffers.md#switch-shader-packs) after Minecraft applies a change.
+Direct3D 11 now keeps Minecraft's original camera buffers for the visible sky. Water receives a complete cubemap with mipmaps after all six faces render. With MSAA enabled, the depth buffer uses the nearest sample at each pixel.
+
+[Read the release notes](RELEASE.md) · [Update your Sky shader](docs/skycube.md) · [Switch shader packs](docs/buffers.md#switch-shader-packs)
 
 ## Install Custom Buffers
 

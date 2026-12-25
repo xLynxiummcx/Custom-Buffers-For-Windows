@@ -21,7 +21,15 @@ Add the following declaration to both Sky stages.
 uniform vec4 CB_SkyFace;
 ```
 
-The camera draw receives `(-1, 64, 0, 0)`. A capture receives a face index from 0 through 5 in X and the face size in Y. Check both values so a zero-initialized uniform still selects the camera.
+The visible sky keeps Minecraft’s original camera buffers. Set the default value of `CB_SkyFace` to `(0, 0, 0, 0)`.
+
+| Draw | X | Y |
+| --- | --- | --- |
+| Visible sky | 0 by default | 0 by default |
+| Cubemap capture | Face index 0–5 | 64 |
+
+> [!IMPORTANT]
+> If your shader checks only `CB_SkyFace.x >= 0.0`, it can mistake the camera view for the +X face. Check both X and Y in the vertex and fragment shaders. The camera draw no longer relies on X being −1.
 
 ## 2. Keep camera and face directions separate
 
@@ -93,6 +101,6 @@ If Sky already tone maps its output, blend the reflection after tone mapping the
 | Sky source | Both stages use `CB_SkyFace` | Recognized shader pairs |
 | Face size | 64 × 64 | 128 × 128 |
 | Timing | First tagged draw, then every eight frames | Sky before water on the same command list |
-| Filtering | Trilinear, with mipmaps generated at frame end | Mip 0 only |
+| Filtering | Trilinear, with mipmaps ready before each captured layer is published | Mip 0 only |
 
-On DX11 the first tagged draw clears each face on a capture frame. Later tagged layers draw into the same faces. The camera sky renders every frame.
+On DX11 the first tagged draw clears each face on a capture frame. Later tagged layers draw into the same faces. The camera sky renders every frame. Each layer draws the camera view first. Only the six capture draws use replacement constant buffers. After all six faces of that layer are complete, the mod generates mipmaps and copies the full cubemap to the texture sampled by water.

@@ -26,9 +26,8 @@ struct SkyCubeTarget {
   next.side=size;*this=std::move(next);return true;
  }
 };
-// PSMod GlHooks.cpp skyCubeBegin / endSkyCubeFrame. A single cube is
-// visible to later draws immediately. Its mip chain is updated at frame end.
-SkyCubeTarget cubeRead;
+// Keep the published view independent of the six capture targets.
+SkyCubeTarget cubeRead,cubeCapture;
 static constexpr UINT skyInterval=8;
 UINT skyFrame=0,lastCube=UINT(-1),cubeUpdates=0,skyDraws=0;
 UINT failedSkyFrames=0,skyRetries=0;
@@ -89,7 +88,7 @@ void pollSkyCheck(){
 }
 void resetSky(){
  skyCheck.Reset();skyChecked=false;
- cubeRead={};
+ cubeRead={};cubeCapture={};
  lastCube=UINT(-1);
  cubeUpdates=skyDraws=failedSkyFrames=skyRetries=0;
  skyDirty=skyFailed=false;
@@ -98,7 +97,12 @@ bool beginSkyUpdate(){
  if(skyFailed)return false;
  if(lastCube!=UINT(-1)&&lastCube!=skyFrame&&skyFrame-lastCube<skyInterval)return false;
  lastCube=skyFrame;
- if(cubeRead.make(d.Get(),skySide))return true;
+ if(cubeCapture.make(d.Get(),skySide)&&cubeRead.make(d.Get(),skySide)){
+  D3D11_TEXTURE2D_DESC a{},b{};
+  cubeRead.tex->GetDesc(&a);cubeCapture.tex->GetDesc(&b);
+  if(a.Format==b.Format)return true;
+  cubeCapture={};cubeRead={};
+ }
  skyFailed=true;
  logmsg("SkyCube allocation failed, retry scheduled");
  return false;
@@ -109,7 +113,6 @@ S* currentSky(){
 void endSky(){
  pollSkyCheck();
  if(skyDirty&&currentSky()){
-  c->GenerateMips(currentSky());
   ++cubeUpdates;
   if(cubeUpdates==2)queueSkyCheck();
   if(cubeUpdates==1||cubeUpdates%120==0){

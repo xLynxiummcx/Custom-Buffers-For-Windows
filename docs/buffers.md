@@ -6,7 +6,7 @@
 
 Apply the new resource pack in Minecraft. Custom Buffers checks global and world pack selections and loose materials, including subpacks, in the background. Allow a few seconds after files finish changing. You can switch packs without restarting Minecraft.
 
-Minecraft still needs to load the new shaders. The rescan updates buffer bindings for shaders the game uses. It also clears the previous Direct3D 11 sky capture so the new pack can populate SkyCube. The first tagged sky draw captures six faces. The next capture is due eight frames later. All tagged layers participate on capture frames, and mipmaps update at frame end.
+Minecraft still needs to load the new shaders. The rescan updates buffer bindings for shaders the game uses. It also clears the previous Direct3D 11 sky capture so the new pack can populate SkyCube. The first tagged sky draw captures six faces. The next capture is due eight frames later. On capture frames, each tagged layer draws the camera view first, then all six faces. Water receives the updated cubemap once the mipmaps are ready.
 
 ## Texture bindings
 
@@ -28,7 +28,7 @@ SAMPLERCUBE_AUTOREG(s_SkyCube);
 #endif
 ```
 
-Use each requested texture in the output of the compiled variant. The compiler can remove unused declarations. To sample an offset in normalized screen coordinates, clamp the UV to the image bounds. For depth comparisons, fetch the exact pixel at level 0.
+Use each requested texture in the output of the compiled variant. The compiler can remove unused declarations. To sample an offset in normalized screen coordinates, clamp the UV to the image bounds. For depth comparisons, fetch the exact pixel at level 0. On DX11 with MSAA, the mod takes the nearest depth across all samples. A pixel with partial terrain coverage can therefore report terrain depth even when its resolved color includes some sky.
 
 ## Screen orientation
 
@@ -53,7 +53,7 @@ Depth and sky keep their original orientation. With automatic flipping, adding a
 | --- | --- |
 | `NearFar.xy` | Camera near and far distances in blocks on DX11. The water shader uses these as a fallback when projection reconstruction fails. |
 | `SkyCubeResolution.x` | Legacy material setting. DX11 captures fixed 64 × 64 faces and passes 64 in `CB_SkyFace.y`. |
-| `CB_SkyFace` | Sky shader capture state. On DX11, X selects face 0 through 5 during capture and equals -1 for the camera. Y gives the face size. Z and W are zero. |
+| `CB_SkyFace` | Sky shader capture state. On DX11, capture draws receive (face, 64, 0, 0) with face 0 through 5. The camera draw keeps the original material values. Use a zero default and check both X and Y. |
 
 See [Capture a custom sky with SkyCube](skycube.md) for the face directions and a camera ray that ignores translation. When authoring a Sky material, keep the cube path in both vertex and fragment stages. The tester checks `CB_SkyFace.x >= 0.0 && CB_SkyFace.y > 0.5` to distinguish cube capture from the ordinary camera view. Face indices 0 through 5 correspond to +X, −X, +Y, −Y, +Z, −Z. Evaluate the same sky color function for the camera ray and each cube ray to keep the horizon consistent.
 

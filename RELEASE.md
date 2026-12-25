@@ -1,12 +1,22 @@
-# Custom Buffers v6.0.1
+# Custom Buffers v6.0.2
 
 For Minecraft Bedrock 1.26.71.1 on Windows x64. Direct3D 11 Fancy supports standalone rendering and shared rendering with Dynamic Shadows. Direct3D 12 remains a preview.
 
-## Changes
+## What changed on Direct3D 11
 
-- Fixed a visible boundary between reflected sky faces on DX11 by binding the face constants directly when the pixel shader only needs `CB_SkyFace`.
-- Capture all tagged Sky layers into one 64 × 64 cubemap every eight frames and generate mipmaps at frame end. The camera sky renders every frame.
-- Rescan global and world pack selections, subpacks and loose shader materials in the background. Previously loaded shaders can pick up updated bindings without restarting Minecraft.
+- **Visible sky.** Minecraft draws the sky with its original camera buffers every frame. Custom Buffers changes the face selector only for the six offscreen draws. This addresses the slight sky shift reported when turning.
+- **Water reflections.** The mod finishes all six faces and generates mipmaps before water samples the updated cubemap. Each face is 64 × 64 pixels. The sky refreshes every eight frames.
+- **Multisampled depth.** With MSAA enabled, `SceneDepthBuffer` uses the nearest depth across all samples. This preserves terrain depth at partially covered edges.
+
+## For shader developers
+
+Set the default value of `CB_SkyFace` to `(0, 0, 0, 0)`. Use the following check in both Sky stages.
+
+```glsl
+bool cubePass = CB_SkyFace.x >= 0.0 && CB_SkyFace.y > 0.5;
+```
+
+If your shader already uses this check and a zero default, no shader changes are required.
 
 ## Downloads
 
